@@ -13,7 +13,33 @@ PAGE_LINES = {"return to top", "back to top", "skip to content", "highlights", "
               "explore the policy", "print", "view printable version", "see previous versions"}
 
 
+def reflow_wrapped_text(text):
+    # text copied from a PDF-like page has a line break every 90 to 100 characters and no blank lines.
+    # A short line ends a paragraph (or is a heading), and a bullet starts a new one.
+    lines = [l.strip() for l in text.split("\n")]
+    lengths = sorted(len(l) for l in lines if l)
+    width = lengths[int(len(lengths) * 0.85)]
+    out = []
+    for line in lines:
+        if line == "":
+            out.append("")
+            continue
+        if re.match(r"^[\u25cf\u2022\u25e6\u25aa\u25a0]", line) and out and out[-1] != "":
+            out.append("")
+        out.append(line)
+        if len(line) < 0.7 * width:
+            out.append("")
+    return "\n".join(out)
+
+
+def looks_hard_wrapped(text):
+    blocks = [b for b in re.split(r"\n\s*\n", text) if b.strip()]
+    return text.count("\n") >= 40 and len(blocks) <= 3
+
+
 def clean_page_text(text):
+    if looks_hard_wrapped(text):
+        text = reflow_wrapped_text(text)
     # removes page furniture from text copied from a web page
     blocks = []
     for block in re.split(r"\n\s*\n", text):
@@ -32,7 +58,7 @@ def clean_page_text(text):
 
 def is_heading(p):
     # a short piece without a sentence ending, or a short question such as "How do we share information?"
-    if len(p) < MIN_LEN and not re.search(r"[.!?:;]$", p):
+    if len(p) <= 80 and not re.search(r"[.!?:;\"\u201d)]$", p):
         return True
     return len(p) <= 90 and p.endswith("?")
 

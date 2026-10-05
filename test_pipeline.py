@@ -202,6 +202,24 @@ def test_page_furniture_is_removed():
     assert len(segments) == 2
 
 
+def test_hard_wrapped_text_is_split_into_paragraphs():
+    para = ("This paragraph is long enough that every line fills most of the page width and then wraps\n"
+            "onto a second full line of text so that the reader sees a block of wrapped words that\n"
+            "finally ends here.\n")
+    text = "Some Heading\n" + (para + "Another Heading\n") * 15
+    segments = split_policy(clean_page_text(text))
+    assert len(segments) == 15
+    assert segments[0].startswith("Some Heading This paragraph")
+    assert segments[1].startswith("Another Heading This paragraph")
+
+
+def test_long_heading_without_full_stop_is_joined():
+    text = "Provide personalized services, including content and ads\n\nWe use the information we collect to tailor our services for you."
+    segments = split_policy(text)
+    assert len(segments) == 1
+    assert segments[0].startswith("Provide personalized services")
+
+
 def test_splitter_cuts_long_paragraphs():
     sentence = "This sentence describes one privacy practice in some detail. "
     text = sentence * 60
