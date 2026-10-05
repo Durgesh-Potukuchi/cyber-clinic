@@ -2,7 +2,7 @@ import os
 import re
 import sys
 import joblib
-from policy_splitter import split_policy
+from policy_splitter import split_policy, clean_page_text
 
 PROCESSED = r"D:\Cyber Clinic\Data\processed"
 MODEL_PATH = os.path.join(PROCESSED, "final_model_opp115.joblib")
@@ -33,7 +33,7 @@ else:
     text = SAMPLE
     print("(no file given, using the built-in sample policy)")
 
-segments = split_policy(text)
+segments = split_policy(clean_page_text(text))
 probs = model.predict_proba(segments)
 pred = model.predict(segments)
 print("segments found:", len(segments))

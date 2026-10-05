@@ -9,7 +9,7 @@ import pandas as pd
 import opp115_loader
 import ec_loader
 from evidence_validator import check_quote, is_supported
-from policy_splitter import split_policy
+from policy_splitter import split_policy, clean_page_text
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -177,6 +177,29 @@ def test_splitter_joins_headings_but_keeps_short_sentences():
     assert len(segments) == 3
     assert segments[0].startswith("Cookies We use cookies")
     assert segments[1] == "We use encryption to protect your data."
+
+
+def test_splitter_joins_question_headings():
+    text = ("How long do we keep your information for?\n\nWe keep information until it is no longer needed to provide our services.\n\n"
+            "How do we transfer information?\n\nWe transfer information to other countries.")
+    segments = split_policy(text)
+    assert len(segments) == 2
+    assert segments[0].startswith("How long do we keep your information for? We keep")
+    assert segments[1].startswith("How do we transfer information? We transfer")
+
+
+def test_page_furniture_is_removed():
+    text = ("Return to top\nHow long do we keep your information for?\nHighlights\n\n"
+            "We keep information as long as we need it.[12]\n\n"
+            "What do we collect?\nHow do we use it?\nHow do we share it?\nHow long do we keep it?\n\n"
+            "We share data with partners.")
+    cleaned = clean_page_text(text)
+    assert "Return to top" not in cleaned and "Highlights" not in cleaned
+    assert "[12]" not in cleaned
+    assert "How do we use it?" not in cleaned       # the list of questions is dropped
+    assert "We share data with partners." in cleaned
+    segments = split_policy(cleaned)
+    assert len(segments) == 2
 
 
 def test_splitter_cuts_long_paragraphs():

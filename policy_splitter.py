@@ -8,14 +8,43 @@ def clean(text):
     return " ".join(text.split())
 
 
+# lines that are page furniture and not policy text
+PAGE_LINES = {"return to top", "back to top", "skip to content", "highlights", "view details", "learn more",
+              "explore the policy", "print", "view printable version", "see previous versions"}
+
+
+def clean_page_text(text):
+    # removes page furniture from text copied from a web page
+    blocks = []
+    for block in re.split(r"\n\s*\n", text):
+        lines = [l for l in block.split("\n") if l.strip().lower() not in PAGE_LINES]
+        lines = [re.sub(r"\[\d+\]", "", l) for l in lines]
+        lines = [l for l in lines if l.strip() != ""]
+        if not lines:
+            continue
+        # a list of short questions is a table of contents, not policy text
+        questions = [l for l in lines if l.strip().endswith("?") and len(l.strip()) < 90]
+        if len(lines) >= 4 and len(questions) >= 0.8 * len(lines):
+            continue
+        blocks.append("\n".join(lines))
+    return "\n\n".join(blocks)
+
+
+def is_heading(p):
+    # a short piece without a sentence ending, or a short question such as "How do we share information?"
+    if len(p) < MIN_LEN and not re.search(r"[.!?:;]$", p):
+        return True
+    return len(p) <= 90 and p.endswith("?")
+
+
 def split_policy(text):
     paragraphs = [clean(p) for p in re.split(r"\n\s*\n", text) if p.strip()]
 
-    # short pieces without a sentence ending, such as headings, are joined to the next paragraph
+    # headings are joined to the next paragraph
     segments = []
     carry = ""
     for p in paragraphs:
-        if len(p) < MIN_LEN and not re.search(r"[.!?:;]$", p):
+        if is_heading(p):
             carry = (carry + " " + p).strip()
             continue
         segments.append((carry + " " + p).strip())
