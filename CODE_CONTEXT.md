@@ -1,6 +1,6 @@
 # CODE_CONTEXT.md
 
-Handoff file for the Cyber Clinic implementation. Written 04-10-2026.
+Handoff file for the Cyber Clinic implementation. Written 04-10-2026. Updated 05-10-2026 with EC results, intervals, error analysis and the evidence validator.
 Use it to restart work in a new chat: upload this file together with the five `.py` files from `D:\Cyber Clinic\Code`, and say "continue from CODE_CONTEXT.md".
 
 Related files: `DATA_SOURCES.md` (provenance), `LOADER_PLAN.md` (design and decisions), `Cyber_Clinic_Review1_Findings.docx` / `.pdf` (findings report).
@@ -57,7 +57,7 @@ D:\Cyber Clinic\
 | Mathur dark patterns | aruneshmathur/dark-patterns, commit f458f19c4814419acd691f2842d7e1123f14097c | licence not yet checked |
 | APP-350 | v1.1, downloaded, not used | see source page |
 
-EC file: `dataset\dataset.tsv`, tab-separated, header `page_id, text, label, Pattern Category`, 2362 lines including header, label 1 = dark pattern.
+EC file: `dataset\dataset.tsv`, tab-separated, CRLF line endings, header `page_id, text, label, Pattern Category`, 2362 lines including header but 2356 records (3 records span several lines), label 1 = dark pattern.
 
 ## 5. OPP-115 format notes (verified)
 
@@ -77,7 +77,14 @@ EC file: `dataset\dataset.tsv`, tab-separated, header `page_id, text, label, Pat
 | `check_all_policies.py` | Checks the 4 folders hold the same 115 policies, reads all, runs span check, agreement counts, labels per category. Writes `policy_summary.csv`. | `python3.12 check_all_policies.py` |
 | `build_segments_table.py` | Builds `opp115_segments.csv`: policy, segment_id, fold, n_labels, 10 label columns, clean_text, raw_text. Label = category chosen by at least 2 distinct annotators in the raw annotations. Folds: 5, grouped by policy, best of 200 seeds (seed 82). | `python3.12 build_segments_table.py` |
 | `baseline_opp115.py` | Drops segments with n_labels = 0, TF-IDF (1-2 grams, min_df 2, sublinear tf) fitted per training fold, one-vs-rest Logistic Regression and Linear SVM with balanced class weights, pooled out-of-fold metrics. Writes `baseline_opp115_results.csv`. | `python3.12 baseline_opp115.py` |
-| `inspect_ec.py` | Data report for the EC dataset: row count vs lines, label and category counts, page_ids, duplicates, text length per class, common words, examples. **Written and tested on fake data, not yet run on the real file.** | `python3.12 inspect_ec.py` |
+| `ec_loader.py` | `load_ec()` reads the EC TSV with normal quoting, joins line breaks inside texts, checks labels are 0 or 1 and drops empty texts. Used by both EC scripts. | imported |
+| `check_ec_lines.py` | Diagnostic that found the multi-line records. | `python3.12 check_ec_lines.py` |
+| `inspect_ec.py` | Data report for the EC dataset: record count vs lines, label and category counts, page_ids, duplicates, templates, text length per class, common words, examples. Run on the real file. | `python3.12 inspect_ec.py` |
+| `baseline_ec.py` | TF-IDF with Logistic Regression and Linear SVM under four setups (stratified 5-fold, grouped by page_id, grouped by text template with numbers replaced, stratified 5-fold with exact duplicates removed), plus a baseline using only length, digits and capitals, and top words. Writes `baseline_ec_results.csv` and `ec_predictions.csv`. Run on the real file. | `python3.12 baseline_ec.py` |
+| `bootstrap_ci.py` | 1,000-sample bootstrap (policies for OPP-115, pages for EC), 95% intervals, paired comparisons. Reads the two predictions files. Writes `bootstrap_opp115.csv`, `bootstrap_ec.csv`. | `python3.12 bootstrap_ci.py` |
+| `export_errors.py` | Lists missed Data Retention segments (OPP-115, Logistic Regression) and EC misses and false alarms, with miss rate per category. Writes `errors_opp115_Data_Retention.csv`, `errors_ec.csv`. | `python3.12 export_errors.py` |
+| `evidence_validator.py` | `check_quote(segment, quote)` returns exact, normalized, fuzzy, not found or empty, with a score. Fuzzy needs at least 85% of the words to match. Checks existence only, not relevance. | imported |
+| `test_validator.py` | Tests the validator on 1,000 OPP-115 gold quotes. Writes `validator_test_results.csv`. | `python3.12 test_validator.py` |
 
 ## 7. Results so far (all from real runs)
 
@@ -100,11 +107,34 @@ Baselines (3,729 segments, 5 policy-grouped folds):
 
 Per-category F1 (LR / SVM): First Party 0.813 / 0.818; Third Party 0.808 / 0.821; User Choice/Control 0.686 / 0.679; User Access 0.735 / 0.736; Data Retention 0.508 / 0.374; Data Security 0.766 / 0.760; Policy Change 0.791 / 0.881; Do Not Track 0.949 / 0.912; International 0.872 / 0.868; Other 0.721 / 0.714.
 
+EC data report: 2,356 records (1,178 dark, 1,178 not dark). Categories: Scarcity 418, Social Proof 312, Urgency 210, Misdirection 195, Obstruction 27, Sneaking 12, Forced Action 4. `page_id` has 1,248 values (median 1 row), so it is a page identifier and not a website. 14 rows repeat exactly; 2,349 unique texts and 2,092 templates (numbers replaced); 28.9% of dark rows and 1.7% of non-dark rows are in a repeated template. Dark texts are longer (median 6 words against 3).
+
+EC baselines (accuracy with 95% bootstrap interval, pages resampled):
+
+| Setup | Logistic Regression | Linear SVM | Length, digits, capitals only |
+|---|---|---|---|
+| 1. Stratified 5-fold | 0.949 [0.939, 0.958] | 0.954 [0.945, 0.963] | 0.844 [0.823, 0.861] |
+| 2. Grouped by page_id | 0.948 [0.939, 0.957] | 0.950 [0.941, 0.959] | 0.840 [0.819, 0.858] |
+| 3. Grouped by template | 0.947 [0.938, 0.956] | 0.952 [0.943, 0.962] | 0.841 [0.819, 0.858] |
+| 4. Duplicates removed | 0.950 [0.940, 0.959] | 0.954 [0.945, 0.962] | 0.843 [0.821, 0.861] |
+
+The dataset README reports about 0.961 (Logistic Regression) and 0.954 (SVM). Logistic Regression minus SVM in setup 1: -0.005 [-0.013, +0.002], not distinguishable. Logistic Regression minus the surface baseline: +0.106 [+0.088, +0.125].
+
+EC errors (Logistic Regression, setup 1): 94 of 1,178 dark patterns missed (8.0%), 27 false alarms. Missed by category: Scarcity 5 of 418, Social Proof 15 of 312, Urgency 19 of 210, Misdirection 41 of 195, Obstruction 4 of 27, Sneaking 6 of 12, Forced Action 4 of 4. False alarms include ordinary product text with cue words and a cookie-consent notice.
+
+OPP-115 intervals (policies resampled): Logistic Regression micro F1 0.775 [0.760, 0.788], macro 0.765 [0.745, 0.783]; Linear SVM micro 0.778 [0.762, 0.793], macro 0.756 [0.735, 0.776]. LR minus SVM: macro +0.009 [-0.005, +0.025], micro -0.003 [-0.010, +0.004]. Per category, only two differ: Data Retention +0.131 [+0.041, +0.243] (LR better) and Policy Change -0.091 [-0.127, -0.058] (SVM better). Data Retention F1 is 0.508 [0.370, 0.637] for LR and 0.374 [0.250, 0.509] for SVM. Do Not Track is 0.949 [0.889, 1.000] for LR.
+
+OPP-115 Data Retention errors (Logistic Regression): 47 of 78 missed, 13 false alarms. The missed segments also carry First Party Collection/Use (22), Third Party Sharing/Collection (9) and User Access, Edit and Deletion (7). The model predicted First Party Collection/Use for 29 of them, and 5 had no prediction. From the first 20 examples, retention is often a clause inside a longer segment about another practice, and some labels look ambiguous. All 47 still need to be read and grouped.
+
+Evidence validator v1 on 1,000 gold quotes: real quote in its own segment 100.0% accepted (971 exact, 29 after cleaning); same quote in a different segment 0.1% accepted (1 of 1,000); first 60% of the quote 100.0%; 10% of words replaced 64.5%; 20% replaced 16.6%; 30% replaced 2.1%; 50% replaced 0.3%. The replacements are random words, not real model output.
+
 ## 8. Decisions
 
 Final: join on file name stem; models use cleaned text and raw text is kept; category labels come from raw annotations.
 
 Working choices (compare with the literature): label rule of at least 2 of 3 annotators; folds grouped by policy with seed 82; TF-IDF with Logistic Regression and Linear SVM as baselines.
+
+Also working choices: bootstrap intervals over policies (OPP-115) and pages (EC) with 1,000 samples and paired differences; binary detection as the main EC task because the rarest categories cannot be evaluated; the 85% word-match threshold for the validator (to be tuned on real model output).
 
 Open:
 - What to do with the 63 segments that have no agreed label (currently dropped from baselines).
@@ -114,11 +144,12 @@ Open:
 
 ## 9. Next steps, in order
 
-1. Run `python3.12 inspect_ec.py` and paste the output. Then write the EC baseline: plain 5-fold (comparable with the authors, who report about 0.96 accuracy for Logistic Regression and 0.975 for RoBERTa-large) and a split grouped by `page_id`. Check whether the two classes differ in length or wording, which could inflate accuracy.
-2. Bootstrap confidence intervals over policies and a significance test (Dror et al. 2018).
+1. Done: EC data report, baselines, bootstrap intervals, error export, validator v1 and its test.
+2. Read all 47 missed Data Retention segments and group them (a clause inside another practice, an ambiguous label, a clear statement that was missed). Also read more of the EC misses and false alarms.
 3. If time allows: zero-shot LLM pilot on about 50 to 100 OPP-115 segments with JSON output (category plus quoted evidence sentence), and an evidence validator that checks the quote appears in the segment.
-4. A small demo (command line or Streamlit) on a pasted policy.
-5. Update the findings report with the EC results.
+4. A command-line demo on a pasted policy (train a final model on all labelled data, split the policy into segments, print predicted categories). Never use that model for evaluation.
+5. Optional EC follow-ups: a leave-one-category-out test (train on three dark-pattern categories, test on the fourth) and a number-aware tokenizer (the default tokenizer drops one-character tokens and timers become one odd token).
+5b. Findings report: updated 05-10-2026 with all of the above.
 6. Review 1 slides from the report (about 10 slides: problem, gap, RQs and architecture, datasets, pipeline, agreement, class distribution, baselines, limitations, plan).
 7. After Review 1: DPDP rule groups and self-created sets, FastAPI, browser extension.
 
@@ -131,5 +162,5 @@ Reading list of 51 papers (27 deep, 18 skim, 5 later, 1 method reference) in `pa
 - `python` may point to an interpreter without numpy. Use `python3.12`.
 - Git warns that LF will be replaced by CRLF. This is harmless.
 - Read all text files with `encoding="utf-8"`. The EC README shows mojibake, which is only a display problem.
-- For the EC TSV, read with quoting disabled (`quoting=csv.QUOTE_NONE`) because texts may contain quote characters.
+- The EC TSV has CRLF line endings and 3 records with line breaks inside quoted text, so it has 2362 lines but 2356 records. Read it with normal quoting (not `QUOTE_NONE`), through `ec_loader.py`, which also joins the line breaks and checks that labels are 0 or 1.
 - Category names must be copied from the data, not from papers.
