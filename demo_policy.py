@@ -4,6 +4,9 @@ import sys
 import joblib
 from policy_splitter import split_policy, clean_page_text
 
+# so that characters such as bullets can be printed to the screen and to a file on Windows
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 PROCESSED = r"D:\Cyber Clinic\Data\processed"
 MODEL_PATH = os.path.join(PROCESSED, "final_model_opp115.joblib")
 
