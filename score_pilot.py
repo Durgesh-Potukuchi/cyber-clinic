@@ -180,10 +180,16 @@ if len(ev):
             continue
         tot += 1
         ev_words = words(r["evidence"])
-        if any(len(ev_words & words(g)) >= 0.5 * len(ev_words) for g in gold_spans if len(ev_words)):
+        found = False
+        for g in gold_spans:
+            gold_words = words(g)
+            shared = len(ev_words & gold_words)
+            if len(ev_words) and len(gold_words) and (shared >= 0.5 * len(ev_words) or shared >= 0.5 * len(gold_words)):
+                found = True
+        if found:
             hits += 1
     say()
-    say("quotes (right category, found in the segment) that share at least half their words with an annotator highlight: %d of %d" % (hits, tot))
+    say("quotes (right category, found in the segment) that overlap an annotator highlight (half of the quote is inside the highlight, or half of the highlight is inside the quote): %d of %d" % (hits, tot))
     say("(annotator highlights are partial, so a low number is not proof of a bad quote)")
 
     # after manual labelling
