@@ -208,7 +208,7 @@ if len(ev):
         say("choose the threshold that accepts the faithful quotes and rejects paraphrased and fabricated ones")
     else:
         say()
-        say("Next: open pilot_evidence_review.csv and fill the manual_label column (faithful, paraphrase or fabricated), then run this script again.")
+        
 
     ev.to_csv(review_path, index=False, encoding="utf-8-sig")
 
