@@ -1,9 +1,9 @@
 # CODE_CONTEXT.md
 
-Handoff file for the Cyber Clinic implementation. Written 04-10-2026. Updated 05-10-2026 with EC results, intervals, error analysis and the evidence validator.
-Use it to restart work in a new chat: upload this file together with the five `.py` files from `D:\Cyber Clinic\Code`, and say "continue from CODE_CONTEXT.md".
+Handoff file for the Cyber Clinic implementation. Written 04-10-2026. Updated 05-10-2026 with EC results, intervals, error analysis and the evidence validator. Updated 06-10-2026 with the final model, the command-line demo, the loader tests and the three-policy demonstration (Meta, Google/YouTube, X).
+Use it to restart work in a new chat: upload this file together with the `.py` files from `D:\Cyber Clinic\Code`, and say "continue from CODE_CONTEXT.md".
 
-Related files: `DATA_SOURCES.md` (provenance), `LOADER_PLAN.md` (design and decisions), `Cyber_Clinic_Review1_Findings.docx` / `.pdf` (findings report).
+Related files: `DATA_SOURCES.md` (provenance), `LOADER_PLAN.md` (design and decisions), `Cyber_Clinic_Review1_Findings.docx` / `.pdf` (main findings report), `Cyber_Clinic_Demo_Findings_Three_Policies.docx` / `.pdf` (demo on Meta, Google/YouTube and X), `Literature_Matrix.xlsx` (reading list matrix), `Data\demo_policies\README.txt` (demo policy sources and dates).
 
 ---
 
@@ -22,6 +22,7 @@ Review 1 is a progress check in the middle of semester 7, 50 marks, with 25% wei
 - Always give the terminal command together with the code.
 - Test code on a small fixture before delivering it.
 - Windows, PowerShell, VS Code.
+- Output files that contain policy text must be UTF-8 (the demo forces this, because redirecting output with `>` uses the older Windows character set and crashes on symbols such as bullets).
 
 ## 3. Environment
 
@@ -85,6 +86,10 @@ EC file: `dataset\dataset.tsv`, tab-separated, CRLF line endings, header `page_i
 | `export_errors.py` | Lists missed Data Retention segments (OPP-115, Logistic Regression) and EC misses and false alarms, with miss rate per category. Writes `errors_opp115_Data_Retention.csv`, `errors_ec.csv`. | `python3.12 export_errors.py` |
 | `evidence_validator.py` | `check_quote(segment, quote)` returns exact, normalized, fuzzy, not found or empty, with a score. Fuzzy needs at least 85% of the words to match. Checks existence only, not relevance. | imported |
 | `test_validator.py` | Tests the validator on 1,000 OPP-115 gold quotes. Writes `validator_test_results.csv`. | `python3.12 test_validator.py` |
+| `train_final_model.py` | Trains TF-IDF (1-2 grams, min_df 2, sublinear tf) with one-vs-rest Logistic Regression (balanced) on all 3,729 labelled OPP-115 segments. Saves `Data\processed\final_model_opp115.joblib`. For the demo only, never for evaluation. | `python3.12 train_final_model.py` |
+| `policy_splitter.py` | `clean_page_text` (removes page furniture such as Return to top, Highlights, footnote markers and lists of questions; rebuilds paragraphs when the text is hard-wrapped with no blank lines), `is_heading` (a line of up to 80 characters without a sentence ending, or a question of up to 90 characters), `split_policy` (joins headings to the paragraph below, cuts paragraphs over 1,200 characters at sentence ends). | imported |
+| `demo_policy.py` | Reads a policy text file (or a built-in sample), cleans and splits it, predicts categories (probability at least 0.5), prints the likely sentence per category (a heuristic) and the categories not found. Output forced to UTF-8. | `python3.12 demo_policy.py <file.txt> > <output.txt>` |
+| `test_pipeline.py` | 14 automated tests on a tiny fake OPP-115 folder and a fake EC file: loader, span check, the real label rule (runs `build_segments_table.py`), EC loader, validator, splitter, page cleaning, hard-wrapped text. Run it before committing. | `python3.12 test_pipeline.py` |
 
 ## 7. Results so far (all from real runs)
 
@@ -128,11 +133,15 @@ OPP-115 Data Retention errors (Logistic Regression): 47 of 78 missed, 13 false a
 
 Evidence validator v1 on 1,000 gold quotes: real quote in its own segment 100.0% accepted (971 exact, 29 after cleaning); same quote in a different segment 0.1% accepted (1 of 1,000); first 60% of the quote 100.0%; 10% of words replaced 64.5%; 20% replaced 16.6%; 30% replaced 2.1%; 50% replaced 0.3%. The replacements are random words, not real model output.
 
+Three-policy demonstration (06-10-2026, files in `Data\demo_policies`): Meta (effective 23 July 2026, 544 segments), Google Privacy Policy covering YouTube (effective 1 October 2026, 178 segments), X (effective 15 January 2026, 110 segments). No category: 17%, 15%, 8%. Two or more categories: 18%, 20%, 20%. First Party Collection/Use is about 48% to 50% of segments in each. Retention hits cluster in the deletion and retention sections (Meta 15, about 12 distinct because one block is pasted twice; Google 7; X 6). Policy change found in all three (Meta segment 384 at 0.80, Google segment 90 at 0.89, X segments 101 and 102 at 0.93 and 0.83). X's audience section scores 0.99 for International and Specific Audiences. Do Not Track found in none, and none of the texts mentions it. Weaknesses: clear retention statements with no category (X segments 78 and 80, Meta segment 373), international transfer text missed (Google segments 85 and 159), borderline probabilities of 0.5 to 0.6, two of three Data Security hits in X are statements of purpose, no category for AI training or other newer topics. Segment counts before and after the splitting fixes: X 29 to 110, Google 50 to 178, Meta 597 (first run), 596 (cleaning), 544 (current). Real pasted text had no blank lines (hard line breaks every 90 to 100 characters) for X and Google, which the old splitter cut every 1,200 characters. This is an illustration with one reader and no gold labels, not an evaluation.
+
 ## 8. Decisions
 
 Final: join on file name stem; models use cleaned text and raw text is kept; category labels come from raw annotations.
 
 Working choices (compare with the literature): label rule of at least 2 of 3 annotators; folds grouped by policy with seed 82; TF-IDF with Logistic Regression and Linear SVM as baselines.
+
+Demo segmentation choices (working): a heading is a line of up to 80 characters without a sentence ending or a question of up to 90 characters; paragraphs are rebuilt from line lengths (a line shorter than 0.7 times the 85th percentile line length ends a paragraph, a bullet starts one); categories are shown at probability 0.5 or higher.
 
 Also working choices: bootstrap intervals over policies (OPP-115) and pages (EC) with 1,000 samples and paired differences; binary detection as the main EC task because the rarest categories cannot be evaluated; the 85% word-match threshold for the validator (to be tuned on real model output).
 
@@ -144,18 +153,21 @@ Open:
 
 ## 9. Next steps, in order
 
-1. Done: EC data report, baselines, bootstrap intervals, error export, validator v1 and its test.
+1. Done: EC data report, baselines, bootstrap intervals, error export, validator v1 and its test, final model, command-line demo, 14 loader and splitter tests, demo on Meta, Google/YouTube and X, two findings reports.
 2. Read all 47 missed Data Retention segments and group them (a clause inside another practice, an ambiguous label, a clear statement that was missed). Also read more of the EC misses and false alarms.
-3. If time allows: zero-shot LLM pilot on about 50 to 100 OPP-115 segments with JSON output (category plus quoted evidence sentence), and an evidence validator that checks the quote appears in the segment.
-4. A command-line demo on a pasted policy (train a final model on all labelled data, split the policy into segments, print predicted categories). Never use that model for evaluation.
+3. Still open: zero-shot LLM pilot on about 50 to 100 OPP-115 segments with JSON output (category plus quoted evidence sentence), and an evidence validator that checks the quote appears in the segment.
+4. Done: command-line demo (`train_final_model.py`, `demo_policy.py`). Never use that model for evaluation. Optional: run it on an Indian service as well.
 5. Optional EC follow-ups: a leave-one-category-out test (train on three dark-pattern categories, test on the fourth) and a number-aware tokenizer (the default tokenizer drops one-character tokens and timers become one odd token).
-5b. Findings report: updated 05-10-2026 with all of the above.
+5b. Findings reports: main report updated 05-10-2026 and 06-10-2026; three-policy demo report (`Cyber_Clinic_Demo_Findings_Three_Policies`) written 06-10-2026; main report is now 19 pages.
+5c. Housekeeping still to do: a clean-start re-run of the whole pipeline, the backup script, commit the latest splitter and test changes.
 6. Review 1 slides from the report (about 10 slides: problem, gap, RQs and architecture, datasets, pipeline, agreement, class distribution, baselines, limitations, plan).
 7. After Review 1: DPDP rule groups and self-created sets, FastAPI, browser extension.
 
 ## 10. Literature status
 
 Reading list of 51 papers (27 deep, 18 skim, 5 later, 1 method reference) in `papers_final_list.xlsx`. Seven papers are marked as not yet obtained and are to be requested from the supervisor: Yada et al. (E-commerce dataset), AidUI, Strong Baseline for Privacy Policy Classification, Cejas et al., Privacy2Practice, the GPT-5 image-based dark-pattern prompt engineering paper, and the Indian dark patterns study (ICCCA 2025). Future Work papers are not downloaded. The literature review is planned for this week, with a literature matrix, a closest-work comparison and a one-page gap statement. Read Strong Baseline and Wilson first, because they settle the label rule and split.
+
+Progress (06-10-2026): the plan is 20 papers before Review 1 (10 deep, 10 skim). The user has read 3 so far. Remaining reading is now the main gap before Review 1. The Literature Matrix (`Literature_Matrix.xlsx`) has sheets Matrix, Closest Work, Themes and Gap, and Legal Sources.
 
 ## 11. Known gotchas
 
@@ -164,3 +176,40 @@ Reading list of 51 papers (27 deep, 18 skim, 5 later, 1 method reference) in `pa
 - Read all text files with `encoding="utf-8"`. The EC README shows mojibake, which is only a display problem.
 - The EC TSV has CRLF line endings and 3 records with line breaks inside quoted text, so it has 2362 lines but 2356 records. Read it with normal quoting (not `QUOTE_NONE`), through `ec_loader.py`, which also joins the line breaks and checks that labels are 0 or 1.
 - Category names must be copied from the data, not from papers.
+- Text copied from some policy pages (X, Google) has a line break every 90 to 100 characters and no blank lines. `policy_splitter.clean_page_text` rebuilds the paragraphs. Without it the demo cuts every 1,200 characters and topics mix.
+- Text pasted from Meta's page has page furniture (Return to top, Highlights, footnote markers, a table of contents) and can contain a repeated block. Check `meta.txt` for duplicates.
+- Windows redirect of output (`>`) uses the older character set. `demo_policy.py` calls `sys.stdout.reconfigure(encoding="utf-8")`. Add the same line to any script that prints policy or dataset text to a file.
+
+## 12. Review 1 checklist (status on 06-10-2026)
+
+Technical
+- [x] EC data report and EC baselines (four setups plus a length, digits and capitals baseline)
+- [x] Saved predictions for both datasets, bootstrap intervals and paired comparisons
+- [x] Error export for OPP-115 Data Retention and for EC
+- [ ] Read all 47 missed Data Retention segments and group them (only the first 20 were read)
+- [x] Evidence validator v1 (existence check) and its test on 1,000 gold quotes
+- [ ] Evidence validator v2 (relevance to the predicted label)
+- [x] Final model and command-line demo
+- [x] Demo run on Meta, Google (YouTube) and X
+- [ ] Optional: demo on an Indian service and on a small site
+- [x] 14 automated checks (`test_pipeline.py`)
+- [ ] LLM pilot on about 50 segments (blocked on the choice of an LLM; may be presented as the next step)
+- [ ] Tune the validator threshold on real LLM quotes (needs the pilot)
+- [ ] Optional: leave-one-category-out test and number-aware tokenizer on EC
+- [ ] Commit the latest splitter, demo and test files, run the backup script, re-run the whole pipeline once from a clean start
+
+Literature
+- [ ] 20 papers (10 deep, 10 skim): 3 read so far
+- [ ] Compare the label rule, consolidation and split of Strong Baseline and Wilson with this pipeline
+- [ ] Fill the Literature Matrix rows (template ready)
+- [ ] Closest Work table: at least 8 of 13 rows
+- [ ] One-page gap statement
+- [ ] Two slides: related work and the gap
+- [ ] Obtain the 7 missing papers (4 of them are among the 20 to read) through the supervisor
+
+Presentation
+- [x] Main findings report (19 pages) and three-policy demo report (7 pages)
+- [x] Notes files: this file, DATA_SOURCES.md, LOADER_PLAN.md, demo_policies README
+- [ ] Check the Review 1 rubric and date (still unknown)
+- [ ] Slides (about 10) and a talk track
+- [ ] Screen recording of the demo as a backup
