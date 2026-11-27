@@ -1,215 +1,88 @@
-# CODE_CONTEXT.md
+# Code context
 
-Handoff file for the Cyber Clinic implementation. Written 04-10-2026. Updated 05-10-2026 with EC results, intervals, error analysis and the evidence validator. Updated 06-10-2026 with the final model, the command-line demo, the loader tests and the three-policy demonstration (Meta, Google/YouTube, X).
-Use it to restart work in a new chat: upload this file together with the `.py` files from `D:\Cyber Clinic\Code`, and say "continue from CODE_CONTEXT.md".
+Working notes for the Cyber Clinic code. Read this before picking the project back up.
 
-Related files: `DATA_SOURCES.md` (provenance), `LOADER_PLAN.md` (design and decisions), `Cyber_Clinic_Review1_Findings.docx` / `.pdf` (main findings report), `Cyber_Clinic_Demo_Findings_Three_Policies.docx` / `.pdf` (demo on Meta, Google/YouTube and X), `Literature_Matrix.xlsx` (reading list matrix), `Data\demo_policies\README.txt` (demo policy sources and dates).
+Last updated 27 November 2026.
 
----
+## Where things stand
 
-## 1. Project in one paragraph
+Every result table the paper needs is finished. What remains is editing the manuscript and, after that, the software layer that was always planned for later: the Streamlit bench, the FastAPI backend and the browser extension.
 
-Project: "An NLP-Driven Framework for Automated Dark Pattern Detection and Privacy Policy Audit under the Indian DPDP Act".
-Four studies: (1) OPP-115 privacy-practice classification, (2) textual dark-pattern detection (EC dataset plus a self-created consent set), (3) evidence grounding / hallucination analysis, (4) DPDP red-flag identification.
-First paper focuses on the OPP-115 comparison and evidence validation. Scope is English only.
-Review 1 is a progress check in the middle of semester 7, 50 marks, with 25% weightage counted toward the final grade. About one week remained on 04-10-2026.
+The paper has been approved by the supervisor and is going to a journal. The DPDP rule engine and safety score are not part of this paper, and DPDP stays as motivation only.
 
-## 2. Working preferences (how to help)
+## Decisions that shape the code
 
-- Incremental, module by module. Discuss design before big code.
-- The user is the sole developer and must understand every line. They describe themselves as weak at coding.
-- Code style: plain and simple, minimal comments, no type hints, no docstrings, no argparse. Settings as variables at the top of the file.
-- Always give the terminal command together with the code.
-- Test code on a small fixture before delivering it.
-- Windows, PowerShell, VS Code.
-- Output files that contain policy text must be UTF-8 (the demo forces this, because redirecting output with `>` uses the older Windows character set and crashes on symbols such as bullets).
+A category labels an OPP-115 segment when at least two of the three annotators chose it, counted from the raw annotation rows rather than the consolidated file.
 
-## 3. Environment
+OPP-115 folds are grouped by policy so that no policy appears on both sides of a split. The fold assignment lives in a column of `opp115_segments.csv`, and the transformer scripts read it rather than making their own, which keeps the baseline and transformer tables on identical splits.
 
-- Machine: Windows. Project root `D:\Cyber Clinic`.
-- Python: two installations exist. Plain `python` lacked numpy. **Use `python3.12`** (Microsoft Store Python 3.12, which has numpy 1.26.4, pandas 3.0.5, scikit-learn 1.5.2). The user wants to keep only one Python and set up a virtual environment later (`python -m venv .venv`).
-- `requirements.txt` pins numpy==1.26.4, pandas==3.0.5, scikit-learn==1.5.2.
-- Git: code is committed to GitHub in small commits (loader and parser, validation and label table, baselines). `.gitignore` excludes `../Data/`, zips, model files, `.env`, `.venv`, `__pycache__`.
-- Backup plan: Git remote for code, `backup_cyber_clinic.bat` (robocopy to an external drive, edit `DRIVE` and `DEST` first), cloud copy of irreplaceable files.
+EC folds use seed 42 to match `baseline_ec.py`. An earlier EC transformer run used seed 82, which is why its numbers differ slightly from the four-protocol run. The four-protocol run is the one to cite.
 
-Folder layout:
+Learning rates are chosen on a validation split carved out of the training folds. The test fold is never used for any choice. Where folds are grouped, the validation split is group-aware too, so pages cannot leak in through tuning.
 
-```
-D:\Cyber Clinic\
-    Code\                      (scripts, git repo)
-    Data\
-        raw\
-            opp115\OPP-115\            (annotations, consolidation, sanitized_policies, ...)
-            app350\APP-350_v1.1\
-            ec-darkpattern\            (git clone)
-            mathur-dark-patterns\      (git clone)
-        processed\                     (opp115_segments.csv, policy_summary.csv, baseline_opp115_results.csv)
-        legal\
-        DATA_SOURCES.md
-    Project Details\  Research Papers\  Syllabus and Guidelines\  Weekly Reports\
-```
+The paper reports the plain 0.5 cut-off. Per-category tuned thresholds were computed and changed results by a few thousandths either way, so they are reported as a check that changed nothing.
 
-## 4. Datasets and provenance
+## Dataset facts
 
-| Dataset | Version | Terms |
-|---|---|---|
-| OPP-115 | zip from usableprivacy.org/data, downloaded 04-10-2026 | CMU, research and teaching only, cite Wilson et al. ACL 2016, readme asks to email Prof. Sadeh a copy of papers using it |
-| EC dark-pattern | yamanalab/ec-darkpattern, commit 85ea9df31928d5ad6ea0b106316b441c201adbbe | Apache 2.0 |
-| Mathur dark patterns | aruneshmathur/dark-patterns, commit f458f19c4814419acd691f2842d7e1123f14097c | licence not yet checked |
-| APP-350 | v1.1, downloaded, not used | see source page |
+OPP-115: 115 policies, 3,792 segments, 3,729 of them labelled, 23,194 raw annotation rows, exactly three annotators per policy, 77,906 highlighted spans with no offset problems. Segments per category run from 1,209 for First Party Collection/Use down to 31 for Do Not Track. Median segment length is 75 tokens and the longest is 431, so nothing is cut at the 512-token limit.
 
-EC file: `dataset\dataset.tsv`, tab-separated, CRLF line endings, header `page_id, text, label, Pattern Category`, 2362 lines including header but 2356 records (3 records span several lines), label 1 = dark pattern.
+EC dark patterns: 2,356 rows, balanced 1,178 each way, 1,248 page ids, 7 duplicate texts, 2,092 text templates once numbers are replaced. Columns are page_id, text, label and Pattern Category. The task as run is binary, matching `baseline_ec.py`.
 
-## 5. OPP-115 format notes (verified)
+## Results
 
-- Annotation CSVs (raw and consolidated): no header, Excel dialect. Columns used: 0 annotation ID, 1 batch ID, 2 annotator ID, 3 policy ID (unreliable, does not match file prefix), 4 segment ID (zero-indexed), 5 category, 6 JSON of attributes (`selectedText`, `startIndexInSegment`, `endIndexInSegment`, `value`). Columns 7 and 8 hold URL and date in some order and are not used.
-- Join annotations, consolidation and sanitized_policies on the **file name stem**, for example `1017_sci-news.com`.
-- Sanitized policy HTML: segments separated by three pipe characters. Segment ID equals position in the split list. Text contains `<br>` tags.
-- Span offsets index into the raw segment string including tags. A cleaned version (tags removed, whitespace collapsed) is used for models.
-- Merged rows in consolidated files have a `C` prefix on the annotation ID and carry one annotator ID, so annotator counts must come from the raw annotations.
-- 10 category names exactly as in the data: First Party Collection/Use; Third Party Sharing/Collection; User Choice/Control; User Access, Edit and Deletion; Data Retention; Data Security; Policy Change; Do Not Track; International and Specific Audiences; Other.
+OPP-115, 95 percent intervals from 1,000 bootstrap resamples of policies:
 
-## 6. Code files (all in `D:\Cyber Clinic\Code`)
+- Logistic Regression micro 0.775, macro 0.765
+- Linear SVM micro 0.778, macro 0.756
+- RoBERTa-base micro 0.830 [0.817, 0.841], macro 0.805 [0.788, 0.821]
+- PrivBERT micro 0.847 [0.834, 0.858], macro 0.827 [0.808, 0.843]
 
-| File | What it does | Run |
-|---|---|---|
-| `opp115_loader.py` | Shared functions: `get_segments(policy)`, `get_annotations(policy, source)` (source is raw, 0.5, 0.75 or 1.0), `clean(text)`, `check_span(segment, info)`. Has `ROOT` set to the OPP-115 folder. | imported |
-| `parse_one_policy.py` | Prints segments, annotation counts, distinct annotators per category per segment, and the span check for one policy. Own copy of the functions. | `python3.12 parse_one_policy.py raw` or `0.5`, optional second argument is the policy name |
-| `check_all_policies.py` | Checks the 4 folders hold the same 115 policies, reads all, runs span check, agreement counts, labels per category. Writes `policy_summary.csv`. | `python3.12 check_all_policies.py` |
-| `build_segments_table.py` | Builds `opp115_segments.csv`: policy, segment_id, fold, n_labels, 10 label columns, clean_text, raw_text. Label = category chosen by at least 2 distinct annotators in the raw annotations. Folds: 5, grouped by policy, best of 200 seeds (seed 82). | `python3.12 build_segments_table.py` |
-| `baseline_opp115.py` | Drops segments with n_labels = 0, TF-IDF (1-2 grams, min_df 2, sublinear tf) fitted per training fold, one-vs-rest Logistic Regression and Linear SVM with balanced class weights, pooled out-of-fold metrics. Writes `baseline_opp115_results.csv`. | `python3.12 baseline_opp115.py` |
-| `ec_loader.py` | `load_ec()` reads the EC TSV with normal quoting, joins line breaks inside texts, checks labels are 0 or 1 and drops empty texts. Used by both EC scripts. | imported |
-| `check_ec_lines.py` | Diagnostic that found the multi-line records. | `python3.12 check_ec_lines.py` |
-| `inspect_ec.py` | Data report for the EC dataset: record count vs lines, label and category counts, page_ids, duplicates, templates, text length per class, common words, examples. Run on the real file. | `python3.12 inspect_ec.py` |
-| `baseline_ec.py` | TF-IDF with Logistic Regression and Linear SVM under four setups (stratified 5-fold, grouped by page_id, grouped by text template with numbers replaced, stratified 5-fold with exact duplicates removed), plus a baseline using only length, digits and capitals, and top words. Writes `baseline_ec_results.csv` and `ec_predictions.csv`. Run on the real file. | `python3.12 baseline_ec.py` |
-| `bootstrap_ci.py` | 1,000-sample bootstrap (policies for OPP-115, pages for EC), 95% intervals, paired comparisons. Reads the two predictions files. Writes `bootstrap_opp115.csv`, `bootstrap_ec.csv`. | `python3.12 bootstrap_ci.py` |
-| `export_errors.py` | Lists missed Data Retention segments (OPP-115, Logistic Regression) and EC misses and false alarms, with miss rate per category. Writes `errors_opp115_Data_Retention.csv`, `errors_ec.csv`. | `python3.12 export_errors.py` |
-| `evidence_validator.py` | `check_quote(segment, quote)` returns exact, normalized, fuzzy, not found or empty, with a score. Fuzzy needs at least 85% of the words to match. Checks existence only, not relevance. | imported |
-| `test_validator.py` | Tests the validator on 1,000 OPP-115 gold quotes. Writes `validator_test_results.csv`. | `python3.12 test_validator.py` |
-| `train_final_model.py` | Trains TF-IDF (1-2 grams, min_df 2, sublinear tf) with one-vs-rest Logistic Regression (balanced) on all 3,729 labelled OPP-115 segments. Saves `Data\processed\final_model_opp115.joblib`. For the demo only, never for evaluation. | `python3.12 train_final_model.py` |
-| `policy_splitter.py` | `clean_page_text` (removes page furniture such as Return to top, Highlights, footnote markers and lists of questions; rebuilds paragraphs when the text is hard-wrapped with no blank lines), `is_heading` (a line of up to 80 characters without a sentence ending, or a question of up to 90 characters), `split_policy` (joins headings to the paragraph below, cuts paragraphs over 1,200 characters at sentence ends). | imported |
-| `demo_policy.py` | Reads a policy text file (or a built-in sample), cleans and splits it, predicts categories (probability at least 0.5), prints the likely sentence per category (a heuristic) and the categories not found. Output forced to UTF-8. | `python3.12 demo_policy.py <file.txt> > <output.txt>` |
-| `test_pipeline.py` | 14 automated tests on a tiny fake OPP-115 folder and a fake EC file: loader, span check, the real label rule (runs `build_segments_table.py`), EC loader, validator, splitter, page cleaning, hard-wrapped text. Run it before committing. | `python3.12 test_pipeline.py` |
+Paired differences, PrivBERT against each: beats LogReg by 0.072 micro and 0.061 macro, beats LinearSVM by 0.069 and 0.070, beats RoBERTa by 0.017 and 0.022. All intervals clear of zero.
 
-## 7. Results so far (all from real runs)
+Two categories need care in the write-up. Data Retention rises from 0.508 to 0.630, which looks like the headline improvement, but against LogReg the paired interval runs from -0.042 to +0.295 and so is not distinguishable. With 78 segments there is not enough data to be sure. Do Not Track reads 0.949 for LogReg against 0.903 for PrivBERT, which looks like a baseline win, but that difference is also not distinguishable, p around 0.23 on 31 segments. Neither should be claimed as proven.
 
-Validation of all 115 policies: 3,792 segments (none empty), 23,194 raw annotation rows, exactly 3 annotators per policy, 77,906 highlighted spans (76,085 exact, 1,821 after removing tags, 0 problems), 69,020 attributes without a span, 0 out-of-range segment IDs.
+EC dark patterns, accuracy by protocol, RoBERTa then PrivBERT: stratified 0.966 and 0.971, grouped by page_id 0.968 and 0.970, grouped by template 0.970 and 0.971, duplicates removed 0.971 and 0.971. Baselines sit between 0.947 and 0.954 throughout, and the length-only control at about 0.84. PrivBERT beats the baselines in every protocol with intervals clear of zero, and beats RoBERTa only in the stratified protocol.
 
-Pilot policies: `1017_sci-news.com` has 13 segments, 58 raw rows. `1028_redorbit.com` has 43 segments, 200 rows.
+The reading for the paper: domain pretraining helps on policy prose and not on dark-pattern interface strings, and no model's score drops when near-duplicate strings are kept out of the test folds, so leakage is not inflating the dark-pattern numbers.
 
-Agreement: 6,442 (segment, category) pairs. 1 annotator: 1,984. 2 annotators: 1,419. 3 annotators: 3,039. At least 2: 4,458 (69%). 63 segments have no category with 2 or more annotators. About 1.2 labels per labelled segment.
+## Demo case studies
 
-Labelled segments per category (at least 2 annotators): First Party Collection/Use 1,209; Other 1,058; Third Party Sharing/Collection 945; User Choice/Control 358; International and Specific Audiences 301; Data Security 210; User Access, Edit and Deletion 149; Policy Change 119; Data Retention 78; Do Not Track 31.
+Meta, Google covering YouTube and X, run through both the TF-IDF model and PrivBERT. Segment counts are identical across the two, 544, 178 and 110, because the splitter is unchanged.
 
-Folds (seed 82, smallest category count in any fold is 6): 23 policies per fold, segments per fold 876, 661, 742, 818, 695. Do Not Track positives per fold 7, 6, 6, 6, 6.
+Segments with no category predicted fell from 17, 15 and 8 percent under TF-IDF to 3 of 544, 1 of 178 and none of 110 under PrivBERT.
 
-Baselines (3,729 segments, 5 policy-grouped folds):
+Do Not Track is found in none of the three, and none of the source texts contains the phrase, so the absence is correct.
 
-| Model | Micro F1 | Macro F1 | Macro F1 per fold |
-|---|---|---|---|
-| Logistic Regression | 0.775 | 0.765 | 0.765 ± 0.021 |
-| Linear SVM | 0.778 | 0.756 | 0.754 ± 0.016 |
+Data Security appears in only two X segments. The X text mentions encryption or safeguards once and has no dedicated security section, against three mentions for Google and four for Meta. This is a finding about the policy rather than a weakness in the model, and it is the kind of result the framework exists to surface.
 
-Per-category F1 (LR / SVM): First Party 0.813 / 0.818; Third Party 0.808 / 0.821; User Choice/Control 0.686 / 0.679; User Access 0.735 / 0.736; Data Retention 0.508 / 0.374; Data Security 0.766 / 0.760; Policy Change 0.791 / 0.881; Do Not Track 0.949 / 0.912; International 0.872 / 0.868; Other 0.721 / 0.714.
+## Environment
 
-EC data report: 2,356 records (1,178 dark, 1,178 not dark). Categories: Scarcity 418, Social Proof 312, Urgency 210, Misdirection 195, Obstruction 27, Sneaking 12, Forced Action 4. `page_id` has 1,248 values (median 1 row), so it is a page identifier and not a website. 14 rows repeat exactly; 2,349 unique texts and 2,092 templates (numbers replaced); 28.9% of dark rows and 1.7% of non-dark rows are in a repeated template. Dark texts are longer (median 6 words against 3).
+Python 3.12. `requirements.txt` pins numpy 1.26.4, pandas 3.0.5 and scikit-learn 1.5.2. Local inference also needs torch 2.15.0 and transformers 4.46.3.
 
-EC baselines (accuracy with 95% bootstrap interval, pages resampled):
+Pin transformers to 4.46.3. The models were trained with that version and a different major version can change tokenizer defaults.
 
-| Setup | Logistic Regression | Linear SVM | Length, digits, capitals only |
-|---|---|---|---|
-| 1. Stratified 5-fold | 0.949 [0.939, 0.958] | 0.954 [0.945, 0.963] | 0.844 [0.823, 0.861] |
-| 2. Grouped by page_id | 0.948 [0.939, 0.957] | 0.950 [0.941, 0.959] | 0.840 [0.819, 0.858] |
-| 3. Grouped by template | 0.947 [0.938, 0.956] | 0.952 [0.943, 0.962] | 0.841 [0.819, 0.858] |
-| 4. Duplicates removed | 0.950 [0.940, 0.959] | 0.954 [0.945, 0.962] | 0.843 [0.821, 0.861] |
+PyTorch would not load until Windows Smart App Control was turned off, which blocked its unsigned DLLs with OSError WinError 4551. That setting is now off and cannot be turned back on without reinstalling Windows.
 
-The dataset README reports about 0.961 (Logistic Regression) and 0.954 (SVM). Logistic Regression minus SVM in setup 1: -0.005 [-0.013, +0.002], not distinguishable. Logistic Regression minus the surface baseline: +0.106 [+0.088, +0.125].
+Training runs on Kaggle with a T4. Things worth remembering about that: each script's time budget counts from its own start, so two scripts in one notebook can run past the 12-hour session cap and lose the whole session's output, which is why the budgets are patched down in the notebook cell that copies the scripts. Finished runs resume by attaching the previous version's output as an input. A 1 GB output download failed once through the browser and needed retrying.
 
-EC errors (Logistic Regression, setup 1): 94 of 1,178 dark patterns missed (8.0%), 27 false alarms. Missed by category: Scarcity 5 of 418, Social Proof 15 of 312, Urgency 19 of 210, Misdirection 41 of 195, Obstruction 4 of 27, Sneaking 6 of 12, Forced Action 4 of 4. False alarms include ordinary product text with cue words and a cookie-consent notice.
+## What was run and when
 
-OPP-115 intervals (policies resampled): Logistic Regression micro F1 0.775 [0.760, 0.788], macro 0.765 [0.745, 0.783]; Linear SVM micro 0.778 [0.762, 0.793], macro 0.756 [0.735, 0.776]. LR minus SVM: macro +0.009 [-0.005, +0.025], micro -0.003 [-0.010, +0.004]. Per category, only two differ: Data Retention +0.131 [+0.041, +0.243] (LR better) and Policy Change -0.091 [-0.127, -0.058] (SVM better). Data Retention F1 is 0.508 [0.370, 0.637] for LR and 0.374 [0.250, 0.509] for SVM. Do Not Track is 0.949 [0.889, 1.000] for LR.
+25 to 26 November, two sessions: OPP-115 and EC transformer studies, 100 training runs, both final models saved.
 
-OPP-115 Data Retention errors (Logistic Regression): 47 of 78 missed, 13 false alarms. The missed segments also carry First Party Collection/Use (22), Third Party Sharing/Collection (9) and User Access, Edit and Deletion (7). The model predicted First Party Collection/Use for 29 of them, and 5 had no prediction. From the first 20 examples, retention is often a clause inside a longer segment about another practice, and some labels look ambiguous. All 47 still need to be read and grouped.
+27 November, one session of 5 hours 45 minutes: the four-protocol EC study, 200 training runs.
 
-Evidence validator v1 on 1,000 gold quotes: real quote in its own segment 100.0% accepted (971 exact, 29 after cleaning); same quote in a different segment 0.1% accepted (1 of 1,000); first 60% of the quote 100.0%; 10% of words replaced 64.5%; 20% replaced 16.6%; 30% replaced 2.1%; 50% replaced 0.3%. The replacements are random words, not real model output.
+27 November, locally: baselines rerun after the laptop reset and reproduced exactly, bootstrap intervals for both transformer studies, and the three demo policies rerun through PrivBERT.
 
-Three-policy demonstration (06-10-2026, files in `Data\demo_policies`): Meta (effective 23 July 2026, 544 segments), Google Privacy Policy covering YouTube (effective 1 October 2026, 178 segments), X (effective 15 January 2026, 110 segments). No category: 17%, 15%, 8%. Two or more categories: 18%, 20%, 20%. First Party Collection/Use is about 48% to 50% of segments in each. Retention hits cluster in the deletion and retention sections (Meta 15, about 12 distinct because one block is pasted twice; Google 7; X 6). Policy change found in all three (Meta segment 384 at 0.80, Google segment 90 at 0.89, X segments 101 and 102 at 0.93 and 0.83). X's audience section scores 0.99 for International and Specific Audiences. Do Not Track found in none, and none of the texts mentions it. Weaknesses: clear retention statements with no category (X segments 78 and 80, Meta segment 373), international transfer text missed (Google segments 85 and 159), borderline probabilities of 0.5 to 0.6, two of three Data Security hits in X are statements of purpose, no category for AI training or other newer topics. Segment counts before and after the splitting fixes: X 29 to 110, Google 50 to 178, Meta 597 (first run), 596 (cleaning), 544 (current). Real pasted text had no blank lines (hard line breaks every 90 to 100 characters) for X and Google, which the old splitter cut every 1,200 characters. This is an illustration with one reader and no gold labels, not an evaluation.
+Earlier: 14 of 14 pipeline tests passing, 20 of 20 reproduction checks in `rerun_all.py`, and the LLM pilot on 50 OPP-115 segments reaching micro F1 0.825 against 0.760 for the baseline, with all 62 quoted sentences matching their segments exactly.
 
-## 8. Decisions
+## Still open
 
-Final: join on file name stem; models use cleaned text and raw text is kept; category labels come from raw annotations.
+Edit the manuscript: Tables 2 and 3, RQ1, the abstract, the conclusion and the case-study section.
 
-Working choices (compare with the literature): label rule of at least 2 of 3 annotators; folds grouped by policy with seed 82; TF-IDF with Logistic Regression and Linear SVM as baselines.
+Older items not yet closed: reviewing the 47 missed Data Retention segments prepared in `retention_review.csv`, the validator relevance check, and the backup script run.
 
-Demo segmentation choices (working): a heading is a line of up to 80 characters without a sentence ending or a question of up to 90 characters; paragraphs are rebuilt from line lengths (a line shorter than 0.7 times the 85th percentile line length ends a paragraph, a bullet starts one); categories are shown at probability 0.5 or higher.
+Later phases: Streamlit bench, FastAPI backend, browser extension.
 
-Also working choices: bootstrap intervals over policies (OPP-115) and pages (EC) with 1,000 samples and paired differences; binary detection as the main EC task because the rarest categories cannot be evaluated; the 85% word-match threshold for the validator (to be tuned on real model output).
+## Files not to run by mistake
 
-Open:
-- What to do with the 63 segments that have no agreed label (currently dropped from baselines).
-- Whether Strong Baseline (Mousavi Nejad et al. 2020) and Wilson et al. used a different label rule or split. Check when reading, and report theirs as a second variant if different.
-- How to treat the rare class Do Not Track (31 examples): report with confidence intervals and say it is unstable.
-- Cross-check the errant span index lists in `documentation\errant_span_indexes\`.
-
-## 9. Next steps, in order
-
-1. Done: EC data report, baselines, bootstrap intervals, error export, validator v1 and its test, final model, command-line demo, 14 loader and splitter tests, demo on Meta, Google/YouTube and X, two findings reports.
-2. Read all 47 missed Data Retention segments and group them (a clause inside another practice, an ambiguous label, a clear statement that was missed). Also read more of the EC misses and false alarms.
-3. Still open: zero-shot LLM pilot on about 50 to 100 OPP-115 segments with JSON output (category plus quoted evidence sentence), and an evidence validator that checks the quote appears in the segment.
-4. Done: command-line demo (`train_final_model.py`, `demo_policy.py`). Never use that model for evaluation. Optional: run it on an Indian service as well.
-5. Optional EC follow-ups: a leave-one-category-out test (train on three dark-pattern categories, test on the fourth) and a number-aware tokenizer (the default tokenizer drops one-character tokens and timers become one odd token).
-5b. Findings reports: main report updated 05-10-2026 and 06-10-2026; three-policy demo report (`Cyber_Clinic_Demo_Findings_Three_Policies`) written 06-10-2026; main report is now 19 pages.
-5c. Housekeeping still to do: a clean-start re-run of the whole pipeline, the backup script, commit the latest splitter and test changes.
-6. Review 1 slides from the report (about 10 slides: problem, gap, RQs and architecture, datasets, pipeline, agreement, class distribution, baselines, limitations, plan).
-7. After Review 1: DPDP rule groups and self-created sets, FastAPI, browser extension.
-
-## 10. Literature status
-
-Reading list of 51 papers (27 deep, 18 skim, 5 later, 1 method reference) in `papers_final_list.xlsx`. Seven papers are marked as not yet obtained and are to be requested from the supervisor: Yada et al. (E-commerce dataset), AidUI, Strong Baseline for Privacy Policy Classification, Cejas et al., Privacy2Practice, the GPT-5 image-based dark-pattern prompt engineering paper, and the Indian dark patterns study (ICCCA 2025). Future Work papers are not downloaded. The literature review is planned for this week, with a literature matrix, a closest-work comparison and a one-page gap statement. Read Strong Baseline and Wilson first, because they settle the label rule and split.
-
-Progress (06-10-2026): the plan is 20 papers before Review 1 (10 deep, 10 skim). The user has read 3 so far. Remaining reading is now the main gap before Review 1. The Literature Matrix (`Literature_Matrix.xlsx`) has sheets Matrix, Closest Work, Themes and Gap, and Legal Sources.
-
-## 11. Known gotchas
-
-- `python` may point to an interpreter without numpy. Use `python3.12`.
-- Git warns that LF will be replaced by CRLF. This is harmless.
-- Read all text files with `encoding="utf-8"`. The EC README shows mojibake, which is only a display problem.
-- The EC TSV has CRLF line endings and 3 records with line breaks inside quoted text, so it has 2362 lines but 2356 records. Read it with normal quoting (not `QUOTE_NONE`), through `ec_loader.py`, which also joins the line breaks and checks that labels are 0 or 1.
-- Category names must be copied from the data, not from papers.
-- Text copied from some policy pages (X, Google) has a line break every 90 to 100 characters and no blank lines. `policy_splitter.clean_page_text` rebuilds the paragraphs. Without it the demo cuts every 1,200 characters and topics mix.
-- Text pasted from Meta's page has page furniture (Return to top, Highlights, footnote markers, a table of contents) and can contain a repeated block. Check `meta.txt` for duplicates.
-- Windows redirect of output (`>`) uses the older character set. `demo_policy.py` calls `sys.stdout.reconfigure(encoding="utf-8")`. Add the same line to any script that prints policy or dataset text to a file.
-
-## 12. Review 1 checklist (status on 06-10-2026)
-
-Technical
-- [x] EC data report and EC baselines (four setups plus a length, digits and capitals baseline)
-- [x] Saved predictions for both datasets, bootstrap intervals and paired comparisons
-- [x] Error export for OPP-115 Data Retention and for EC
-- [ ] Read all 47 missed Data Retention segments and group them (only the first 20 were read)
-- [x] Evidence validator v1 (existence check) and its test on 1,000 gold quotes
-- [ ] Evidence validator v2 (relevance to the predicted label)
-- [x] Final model and command-line demo
-- [x] Demo run on Meta, Google (YouTube) and X
-- [ ] Optional: demo on an Indian service and on a small site
-- [x] 14 automated checks (`test_pipeline.py`)
-- [ ] LLM pilot on about 50 segments (blocked on the choice of an LLM; may be presented as the next step)
-- [ ] Tune the validator threshold on real LLM quotes (needs the pilot)
-- [ ] Optional: leave-one-category-out test and number-aware tokenizer on EC
-- [ ] Commit the latest splitter, demo and test files, run the backup script, re-run the whole pipeline once from a clean start
-
-Literature
-- [ ] 20 papers (10 deep, 10 skim): 3 read so far
-- [ ] Compare the label rule, consolidation and split of Strong Baseline and Wilson with this pipeline
-- [ ] Fill the Literature Matrix rows (template ready)
-- [ ] Closest Work table: at least 8 of 13 rows
-- [ ] One-page gap statement
-- [ ] Two slides: related work and the gap
-- [ ] Obtain the 7 missing papers (4 of them are among the 20 to read) through the supervisor
-
-Presentation
-- [x] Main findings report (19 pages) and three-policy demo report (7 pages)
-- [x] Notes files: this file, DATA_SOURCES.md, LOADER_PLAN.md, demo_policies README
-- [ ] Check the Review 1 rubric and date (still unknown)
-- [ ] Slides (about 10) and a talk track
-- [ ] Screen recording of the demo as a backup
+`Code\Kaggle Out\results_out` holds the copies of the training scripts that Kaggle actually ran, with cloud paths baked in. They are kept for the record. The originals are `train_transformers_full.py`, `train_transformer_ec.py` and `train_transformer_ec_protocols.py`.
