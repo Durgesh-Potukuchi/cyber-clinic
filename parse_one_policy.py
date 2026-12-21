@@ -1,3 +1,4 @@
+from pathlib import Path
 import os
 import sys
 import csv
@@ -5,7 +6,7 @@ import json
 import re
 from collections import Counter
 
-ROOT = r"D:\Cyber Clinic\Data\raw\opp115\OPP-115"
+ROOT = str(Path(__file__).resolve().parent.parent / "Data" / "raw" / "opp115" / "OPP-115")
 POLICY = "1017_sci-news.com"
 SOURCE = "raw"  # raw, 0.5, 0.75 or 1.0
 

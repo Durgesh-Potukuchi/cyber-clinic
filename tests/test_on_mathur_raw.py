@@ -1,3 +1,7 @@
+import sys
+from pathlib import Path as _Path
+sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from pathlib import Path
 import os
 import pandas as pd
 import numpy as np
@@ -8,8 +12,8 @@ from sklearn.pipeline import make_pipeline
 from sklearn.calibration import CalibratedClassifierCV
 from ec_loader import load_ec
 
-PROCESSED = r"D:\Cyber Clinic\Data\processed"
-MATHUR_PATH = r"D:\Cyber Clinic\Data\raw\mathur-dark-patterns\data\final-dark-patterns\dark-patterns.csv"
+PROCESSED = str(Path(__file__).resolve().parent.parent.parent / "Data" / "processed")
+MATHUR_PATH = str(Path(__file__).resolve().parent.parent.parent / "Data" / "raw" / "mathur-dark-patterns" / "data" / "final-dark-patterns" / "dark-patterns.csv")
 N_BOOT = 1000
 SEED = 7
 

@@ -1,12 +1,12 @@
+from pathlib import Path
 import os
 import sys
 import csv
 
-ROOT = r"D:\Cyber Clinic\Data\raw\mathur-dark-patterns"
-
+ROOT = str(Path(__file__).resolve().parent.parent / "Data" / "raw" / "mathur-dark-patterns")
 print("Looking in:", ROOT)
 if not os.path.isdir(ROOT):
-    print("FOLDER NOT FOUND. Open D:\\Cyber Clinic\\Data\\raw and tell me the exact folder name for the Mathur dataset.")
+    print("FOLDER NOT FOUND. Open /Users/durgeshpotukuchi/college/cyber clinic/Data/raw and tell me the exact folder name for the Mathur dataset.")
     sys.exit()
 
 print("\n--- top-level contents ---")

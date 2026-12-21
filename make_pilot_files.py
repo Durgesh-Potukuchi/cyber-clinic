@@ -1,9 +1,10 @@
+from pathlib import Path
 import os
 import random
 import pandas as pd
 from opp115_loader import get_segments, get_annotations, check_span
 
-PROCESSED = r"D:\Cyber Clinic\Data\processed"
+PROCESSED = str(Path(__file__).resolve().parent.parent / "Data" / "processed")
 PILOT = os.path.join(PROCESSED, "pilot")
 N_SEGMENTS = 50
 PER_CATEGORY = 3

@@ -1,3 +1,4 @@
+from pathlib import Path
 import os
 import sys
 import time
@@ -6,7 +7,7 @@ import subprocess
 import pandas as pd
 
 CODE = os.path.dirname(os.path.abspath(__file__))
-PROCESSED = r"D:\Cyber Clinic\Data\processed"
+PROCESSED = str(Path(__file__).resolve().parent.parent / "Data" / "processed")
 LOGS = os.path.join(PROCESSED, "logs")
 
 STEPS = [

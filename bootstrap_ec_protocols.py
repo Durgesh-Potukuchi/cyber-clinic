@@ -1,9 +1,10 @@
+from pathlib import Path
 import os
 import glob
 import numpy as np
 import pandas as pd
 
-PROCESSED = r"D:\Cyber Clinic\Data\processed"
+PROCESSED = str(Path(__file__).resolve().parent.parent / "Data" / "processed")
 TRANS_DIR = os.path.join(PROCESSED, "transformer_ec_protocols")
 N_BOOT = 1000
 SEED = 42

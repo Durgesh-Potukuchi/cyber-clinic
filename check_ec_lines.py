@@ -1,8 +1,8 @@
+from pathlib import Path
 import re
 from collections import Counter
 
-PATH = r"D:\Cyber Clinic\Data\raw\ec-darkpattern\dataset\dataset.tsv"
-
+PATH = str(Path(__file__).resolve().parent.parent / "Data" / "raw" / "ec-darkpattern" / "dataset" / "dataset.tsv")
 pattern = re.compile(r"^([^\t]+)\t(.*)\t([01])\t([^\t]*)$")
 
 with open(PATH, encoding="utf-8", newline="") as f:

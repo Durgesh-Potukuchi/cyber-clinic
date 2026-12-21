@@ -1,3 +1,6 @@
+import sys
+from pathlib import Path as _Path
+sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
 import os
 import csv
 import json
@@ -110,7 +113,7 @@ def test_label_rule_needs_two_annotators():
     try:
         opp115_loader.ROOT = root
         make_opp115_folder(root)
-        src = open(os.path.join(HERE, "build_segments_table.py"), encoding="utf-8").read()
+        src = open(os.path.join(os.path.dirname(HERE), "build_segments_table.py"), encoding="utf-8").read()
         lines = [l for l in src.split("\n") if not l.startswith("PROCESSED = ")]
         src = "PROCESSED = " + repr(out) + "\n" + "\n".join(lines)
         exec(compile(src, "build_segments_table.py", "exec"), {"__name__": "test_run"})

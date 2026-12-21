@@ -1,8 +1,8 @@
+from pathlib import Path
 import os
 import csv
 
-ROOT = r"D:\Cyber Clinic\Data\raw\mathur-dark-patterns\data\final-dark-patterns"
-
+ROOT = str(Path(__file__).resolve().parent.parent / "Data" / "raw" / "mathur-dark-patterns" / "data" / "final-dark-patterns")
 for name in ["dark-patterns.csv", "dark-patterns-ranked.csv"]:
     path = os.path.join(ROOT, name)
     if not os.path.exists(path):

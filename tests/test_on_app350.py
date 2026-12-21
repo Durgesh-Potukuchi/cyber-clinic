@@ -1,3 +1,7 @@
+import sys
+from pathlib import Path as _Path
+sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from pathlib import Path
 import os
 import glob
 import yaml
@@ -5,9 +9,9 @@ import joblib
 import numpy as np
 import pandas as pd
 
-PROCESSED = r"D:\Cyber Clinic\Data\processed"
+PROCESSED = str(Path(__file__).resolve().parent.parent.parent / "Data" / "processed")
 MODEL_PATH = os.path.join(PROCESSED, "final_model_opp115.joblib")
-APP350_ROOT = r"D:\Cyber Clinic\Data\raw\app350\APP-350_v1.1"
+APP350_ROOT = str(Path(__file__).resolve().parent.parent.parent / "Data" / "raw" / "app350" / "APP-350_v1.1")
 N_BOOT = 1000
 SEED = 11
 THRESHOLD = 0.5

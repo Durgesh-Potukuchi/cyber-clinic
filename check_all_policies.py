@@ -1,11 +1,10 @@
+from pathlib import Path
 import os
 import csv
 from collections import Counter
 from opp115_loader import ROOT, get_segments, get_annotations, check_span, clean
 
-PROCESSED = r"D:\Cyber Clinic\Data\processed"
-
-
+PROCESSED = str(Path(__file__).resolve().parent.parent / "Data" / "processed")
 def stems(folder, ext):
     names = os.listdir(folder)
     return set(n[:-len(ext)] for n in names if n.endswith(ext))

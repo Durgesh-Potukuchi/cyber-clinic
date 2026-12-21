@@ -1,11 +1,11 @@
+from pathlib import Path
 import os
 import sys
 
-ROOT = r"D:\Cyber Clinic\Data\raw\app350\APP-350_v1.1"
-
+ROOT = str(Path(__file__).resolve().parent.parent / "Data" / "raw" / "app350" / "APP-350_v1.1")
 print("Looking in:", ROOT)
 if not os.path.isdir(ROOT):
-    print("FOLDER NOT FOUND. Open D:\\Cyber Clinic\\Data\\raw\\app350 and tell me the exact folder name and structure.")
+    print("FOLDER NOT FOUND. Open /Users/durgeshpotukuchi/college/cyber clinic/Data/raw/app350 and tell me the exact folder name and structure.")
     sys.exit()
 
 print("\n--- top-level contents ---")

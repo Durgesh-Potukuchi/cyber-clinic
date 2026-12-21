@@ -1,3 +1,4 @@
+from pathlib import Path
 import os
 import joblib
 import pandas as pd
@@ -6,8 +7,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.multiclass import OneVsRestClassifier
 from sklearn.pipeline import make_pipeline
 
-PROCESSED = r"D:\Cyber Clinic\Data\processed"
-
+PROCESSED = str(Path(__file__).resolve().parent.parent / "Data" / "processed")
 df = pd.read_csv(os.path.join(PROCESSED, "opp115_segments.csv"))
 df = df[df["n_labels"] > 0].reset_index(drop=True)
 CATEGORIES = list(df.columns[4:14])

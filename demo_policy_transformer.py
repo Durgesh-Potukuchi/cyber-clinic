@@ -1,3 +1,4 @@
+from pathlib import Path
 import os
 import re
 import sys
@@ -9,7 +10,7 @@ from policy_splitter import split_policy, clean_page_text
 # so that characters such as bullets can be printed to the screen and to a file on Windows
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-PROCESSED = r"D:\Cyber Clinic\Data\processed"
+PROCESSED = str(Path(__file__).resolve().parent.parent / "Data" / "processed")
 MODEL_DIR = os.path.join(PROCESSED, "transformer_full", "final_model")
 
 # the paper reports the plain 0.5 cut-off, so the demo uses it too.

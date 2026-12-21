@@ -1,11 +1,10 @@
+from pathlib import Path
 import os
 import csv
 import json
 import re
 
-ROOT = r"D:\Cyber Clinic\Data\raw\opp115\OPP-115"
-
-
+ROOT = str(Path(__file__).resolve().parent.parent / "Data" / "raw" / "opp115" / "OPP-115")
 def get_segments(policy):
     path = os.path.join(ROOT, "sanitized_policies", policy + ".html")
     with open(path, encoding="utf-8") as f:

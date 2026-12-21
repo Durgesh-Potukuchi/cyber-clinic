@@ -1,7 +1,8 @@
+from pathlib import Path
 import os
 import pandas as pd
 
-PROCESSED = r"D:\Cyber Clinic\Data\processed"
+PROCESSED = str(Path(__file__).resolve().parent.parent / "Data" / "processed")
 NAMES = {
     "A": "a retention clause inside a segment about another practice",
     "B": "an ambiguous or doubtful label (no clear retention statement)",

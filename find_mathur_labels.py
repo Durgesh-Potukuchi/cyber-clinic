@@ -1,7 +1,7 @@
+from pathlib import Path
 import os
 
-ROOT = r"D:\Cyber Clinic\Data\raw\mathur-dark-patterns"
-
+ROOT = str(Path(__file__).resolve().parent.parent / "Data" / "raw" / "mathur-dark-patterns")
 print("=== README.md (full) ===")
 with open(os.path.join(ROOT, "README.md"), encoding="utf-8", errors="replace") as f:
     print(f.read())

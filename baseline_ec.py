@@ -1,3 +1,4 @@
+from pathlib import Path
 import os
 import numpy as np
 import pandas as pd
@@ -10,7 +11,7 @@ from sklearn.model_selection import StratifiedKFold, StratifiedGroupKFold
 from sklearn.metrics import accuracy_score, roc_auc_score, precision_score, recall_score, f1_score
 from ec_loader import load_ec
 
-OUT = r"D:\Cyber Clinic\Data\processed"
+OUT = str(Path(__file__).resolve().parent.parent / "Data" / "processed")
 SEED = 42
 N_FOLDS = 5
 

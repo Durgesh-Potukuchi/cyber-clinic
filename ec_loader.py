@@ -1,8 +1,7 @@
+from pathlib import Path
 import pandas as pd
 
-PATH = r"D:\Cyber Clinic\Data\raw\ec-darkpattern\dataset\dataset.tsv"
-
-
+PATH = str(Path(__file__).resolve().parent.parent / "Data" / "raw" / "ec-darkpattern" / "dataset" / "dataset.tsv")
 def load_ec():
     # the file has Windows line endings and a few texts with line breaks inside quotes,
     # so it is read with the normal quoting rules

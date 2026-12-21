@@ -1,8 +1,9 @@
+from pathlib import Path
 import os
 import re
 import pandas as pd
 
-PROCESSED = r"D:\Cyber Clinic\Data\processed"
+PROCESSED = str(Path(__file__).resolve().parent.parent / "Data" / "processed")
 MODEL = "LogReg"
 
 errors = pd.read_csv(os.path.join(PROCESSED, "errors_opp115_Data_Retention.csv"))

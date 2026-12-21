@@ -1,3 +1,55 @@
+# Cyber Clinic - Python requirements
+# Project: NLP framework for privacy policy audit and dark pattern detection
+#
+# Use Python 3.12. Do not use 3.13 or newer:
+# numpy 1.26.4 has no wheel for 3.13, and changing numpy changes the results.
+#
+# Install everything with:
+#   python3.12 -m venv .venv
+#   source .venv/bin/activate
+#   pip install -r requirements.txt
+
+
+# --- data loading and TF-IDF baselines ---
+# These four pins are what the published baseline numbers were produced with.
+# Keep them fixed so baseline_opp115.py and baseline_ec.py reproduce exactly.
 numpy==1.26.4
 pandas==3.0.5
+scipy==1.14.1
 scikit-learn==1.5.2
+joblib==1.4.2
+threadpoolctl==3.5.0
+
+
+# --- transformer inference (demo_policy_transformer.py) ---
+# transformers is held at 4.46.3 because that is the version the PrivBERT and
+# RoBERTa models were trained with on Kaggle. Newer versions load the saved
+# folders differently. tokenizers and huggingface-hub are the versions 4.46.3
+# requires, pinned so pip does not pull the 1.x or 2.x hub and break it.
+torch==2.15.0
+transformers==4.46.3
+tokenizers==0.20.3
+huggingface-hub==0.36.2
+safetensors==0.4.5
+
+
+# --- figures and report tables ---
+matplotlib==3.9.2
+openpyxl==3.1.5
+
+
+# --- tests (test_pipeline.py, test_validator.py, rerun_all.py) ---
+pytest==8.3.3
+
+
+# --- only if you ever run training on the laptop instead of Kaggle ---
+# The training scripts need these two. Inference and the demo do not.
+# accelerate==1.1.1
+# datasets==3.1.0
+
+
+# --- not built yet, uncomment when you start these parts ---
+# streamlit
+# fastapi
+# uvicorn
+# kaggle

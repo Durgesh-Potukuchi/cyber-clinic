@@ -1,8 +1,9 @@
+from pathlib import Path
 import os
 import numpy as np
 import pandas as pd
 
-PROCESSED = r"D:\Cyber Clinic\Data\processed"
+PROCESSED = str(Path(__file__).resolve().parent.parent / "Data" / "processed")
 N_BOOT = 1000
 SEED = 42
 

@@ -1,3 +1,4 @@
+from pathlib import Path
 import os
 import json
 import time
@@ -10,7 +11,7 @@ from transformers import AutoTokenizer, AutoModelForSequenceClassification
 from transformers import get_linear_schedule_with_warmup
 from sklearn.metrics import f1_score
 
-BASE_DIR = r"D:\Cyber Clinic\Data\processed"
+BASE_DIR = str(Path(__file__).resolve().parent.parent / "Data" / "processed")
 DATA_FILE = os.path.join(BASE_DIR, "opp115_segments.csv")
 OUT_DIR = os.path.join(BASE_DIR, "transformer_full")
 

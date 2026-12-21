@@ -1,7 +1,8 @@
+from pathlib import Path
 import os
 import pandas as pd
 
-PROCESSED = r"D:\Cyber Clinic\Data\processed"
+PROCESSED = str(Path(__file__).resolve().parent.parent / "Data" / "processed")
 CATEGORY = "Data Retention"
 MODEL = "LogReg"
 N_SHOW = 20

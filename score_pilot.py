@@ -1,10 +1,11 @@
+from pathlib import Path
 import os
 import re
 import json
 import pandas as pd
 from evidence_validator import check_quote
 
-PROCESSED = r"D:\Cyber Clinic\Data\processed"
+PROCESSED = str(Path(__file__).resolve().parent.parent / "Data" / "processed")
 PILOT = os.path.join(PROCESSED, "pilot")
 THRESHOLDS = [0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 1.00]
 

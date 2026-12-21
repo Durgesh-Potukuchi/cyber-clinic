@@ -1,3 +1,7 @@
+import sys
+from pathlib import Path as _Path
+sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from pathlib import Path
 import os
 import csv
 import random
@@ -5,7 +9,7 @@ from collections import Counter
 from opp115_loader import ROOT, get_segments, get_annotations, check_span
 from evidence_validator import check_quote, is_supported
 
-PROCESSED = r"D:\Cyber Clinic\Data\processed"
+PROCESSED = str(Path(__file__).resolve().parent.parent.parent / "Data" / "processed")
 N_POS = 1000
 SEED = 42
 random.seed(SEED)
