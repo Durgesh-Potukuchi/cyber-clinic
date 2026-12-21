@@ -13,7 +13,7 @@ from sklearn.metrics import f1_score, accuracy_score
 from sklearn.model_selection import StratifiedKFold
 
 BASE_DIR = str(Path(__file__).resolve().parent.parent / "Data" / "processed")
-EC_FILE = str(Path(__file__).resolve().parent.parent / "Data" / "raw" / "ec" / "dataset" / "dataset.tsv")
+EC_FILE = str(Path(__file__).resolve().parent.parent / "Data" / "raw" / "ec-darkpattern" / "dataset" / "dataset.tsv")
 OUT_DIR = os.path.join(BASE_DIR, "transformer_ec")
 
 # set these if the columns are not detected correctly
