@@ -1,5 +1,7 @@
 # Large or licensed data: never commit
-../Data/
+# Data lives in a sibling folder outside this repo (Code/../Data), so it is
+# never tracked regardless of this file; these patterns guard against it
+# being copied in by mistake.
 *.zip
 *.pt
 *.bin
@@ -13,6 +15,16 @@
 venv/
 .venv/
 __pycache__/
+*.pyc
 .ipynb_checkpoints/
+.pytest_cache/
 .idea/
+.vscode/
+
+# macOS / Google Drive sync junk
 .DS_Store
+.AppleDouble
+.Trashes
+._*
+.tmp.driveupload
+.tmp.drivedownload
